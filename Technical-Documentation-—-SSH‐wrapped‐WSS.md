@@ -1,5 +1,3 @@
-# Technical Documentation — SSH-wrapped-WSS
-
 This document provides the deep technical specification, protocol internals, API reference, security considerations, and source-level walkthrough for **SSH-wrapped-WSS**. For an overview, setup steps, and walkthrough, see the [README](../README.md).
 
 ---
