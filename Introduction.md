@@ -305,3 +305,5 @@ Expected response:
 ## Documentation
 
 - **[Technical Documentation (`docs/TECHNICAL_DOCS.md`)](docs/TECHNICAL_DOCS.md)** — Deep dive into protocol encapsulation, `Duplex` socket polyfills, `ssh2` server configuration, HTTP API contracts, state lifecycle, security model, and troubleshooting.
+
+- **[Demonstration Video (`https://drive.google.com/file/d/1zjvFXYHnmnd5WeXJgDgvBW2Ui4qJpZsN/view?usp=sharing`)](https://drive.google.com/file/d/1zjvFXYHnmnd5WeXJgDgvBW2Ui4qJpZsN/view?usp=sharing)**
