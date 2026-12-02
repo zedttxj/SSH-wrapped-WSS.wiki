@@ -25,7 +25,7 @@ Standard OpenSSH communicates over a raw, full-duplex TCP socket on port `22`. W
 1. **Client-Side Stream Substitution (`ProxyCommand`)**: Instead of opening a TCP socket to port `22`, `ssh` invokes `websocat --binary - <WSS_URL>`. OpenSSH reads and writes raw SSH binary protocol frames over `stdin`/`stdout`, and `websocat` forwards those bytes transparently as binary WebSocket frames over TLS (`wss://`).
 2. **Server-Side HTTP Upgrade Interception**: The Next.js Pages Router API endpoint attaches a `ws` `WebSocketServer` (`noServer: true`) to the underlying Node.js HTTP server's `upgrade` event, intercepting requests whose normalized pathname equals `/a/b/c/d`.
 3. **In-Memory Socket Injection (`Duplex` + `injectSocket`)**: Each WebSocket connection is wrapped in a Node.js `stream.Duplex` instance (`clientSocket`) with minimal `net.Socket` polyfills and passed directly to `ssh2.Server.injectSocket(clientSocket)`. No secondary TCP listener is opened on the container.
-4. **Channel Forwarding (`tcpip` -> `net.connect`)**: Once authenticated, the `ssh2` server accepts `tcpip` direct-forwarding requests from OpenSSH (`-L 127.0.0.1:5433:...`) and pipes the decrypted SSH channel bidirectionally to an internal `net.connect(TARGET_DB_PORT, TARGET_DB_HOST)` TCP socket.
+4. **Channel Forwarding (`tcpip` -> `net.connect`)**: Once authenticated, the `ssh2` server accepts `tcpip` direct-forwarding requests from OpenSSH (`-L 127.0.0.1:$DATABASE_PORT:...`) and pipes the decrypted SSH channel bidirectionally to an internal `net.connect(TARGET_DB_PORT, TARGET_DB_HOST)` TCP socket.
 
 ---
 
@@ -121,7 +121,7 @@ ssh -f -N \
   -o HostKeyAlgorithms=ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-rsa \
   -o PubkeyAcceptedKeyTypes=ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-rsa \
   -o ProxyCommand="$TARGET_BIN --binary - $WSS_URL" \
-  -L 127.0.0.1:5433:$DATABASE_HOST:5433 \
+  -L 127.0.0.1:$DATABASE_PORT:$DATABASE_HOST:$DATABASE_PORT \
   -l $POD_SSH_USER -p 22 localhost
 ```
 
@@ -202,7 +202,7 @@ Because Next.js development mode uses Hot Module Reloading (HMR), the API route 
 1. **Pinned Database Target**: `startSshDB()` ignores the client's requested `destIP`/`destPort` and connects only to `TARGET_DB_HOST:TARGET_DB_PORT`, preventing arbitrary SSRF/port pivoting inside the cluster.
 2. **Unauthenticated Control & Upgrade Endpoints**: As provided, `/api/dev-utilities/tool-management/ssh-tunnel` and `/a/b/c/d` do not enforce session/JWT middleware inside the file itself. In production, wrap the API handler with admin authentication and restrict access to authorized operators.
 3. **Host Key Verification Disabled on Client**: `db-connect.sh` uses `-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null`. Authentication relies on TLS certificate verification for `wss://` plus SSH password credentials (`POD_SSH_USER` / `POD_SSH_PASSWORD`).
-4. **Local Port Mismatch Consideration**: `db-connect.sh` hardcodes local forward port `5433` (`-L 127.0.0.1:5433:$DATABASE_HOST:5433` and `psql -h 127.0.0.1 -p 5433`), while the server connects to `DATABASE_PORT` from `./config`. Ensure `DATABASE_PORT` matches your target PostgreSQL port (e.g. `5432` or `5433`).
+4. **Local Port Mismatch Consideration**: `db-connect.sh` hardcodes local forward port `$DATABASE_PORT` (`-L 127.0.0.1:$DATABASE_PORT:$DATABASE_HOST:$DATABASE_PORT` and `psql -h 127.0.0.1 -p $DATABASE_PORT`), while the server connects to `DATABASE_PORT` from `./config`. Ensure `DATABASE_PORT` matches your target PostgreSQL port (e.g. `5432` or `5433`).
 5. **Repeated `start` Without `stop`**: Calling `POST {"action": "start"}` repeatedly while `globalThis.wss` is already defined registers additional `globalThis.wss.on('connection', ...)` listeners. Always call `stop` before restarting.
 6. **Multi-Replica Deployments**: Because `globalThis.wss` and `globalThis.sshServerInstance` live in single-process memory, `POST {"action": "start"}` and the subsequent WebSocket upgrade must hit the same Next.js pod (or run the dev-utilities pod with a single replica / sticky sessions).
 
